@@ -11,7 +11,11 @@ import {
 } from '../schemas/memo';
 import { generateEmbedding } from '../lib/embedding';
 import { getGeminiClient } from '../lib/gemini';
-import { GeminiModel, SupabaseRpc, SupabaseTable } from '../lib/constants';
+import {
+  GeminiModel,
+  SupabaseRpc,
+  SupabaseTable,
+} from '../lib/constants';
 
 const MemoListSchema = z.object({
   data: z.array(MemoSchema),
@@ -69,9 +73,18 @@ const summarizeMemoRoute = createRoute({
   path: '/memos/summary',
   request: {
     query: z.object({
-      q: z.string().min(1).openapi({ example: '検索ワード' }),
-      threshold: z.string().optional().openapi({ example: '0.7' }),
-      limit: z.string().optional().openapi({ example: '10' }),
+      q: z
+        .string()
+        .min(1)
+        .openapi({ example: '検索ワード' }),
+      threshold: z
+        .string()
+        .optional()
+        .openapi({ example: '0.7' }),
+      limit: z
+        .string()
+        .optional()
+        .openapi({ example: '10' }),
     }),
   },
   responses: {
@@ -240,24 +253,31 @@ memosRoute.openapi(summarizeMemoRoute, async (c) => {
 
   const embedding = await generateEmbedding(c, q);
 
-  const { data, error } = await supabase.rpc(SupabaseRpc.matchMemos, {
-    query_embedding: embedding,
-    match_threshold: Number(threshold ?? '0.7'),
-    match_count: Number(limit ?? '10'),
-    p_user_id: userId,
-  });
+  const { data, error } = await supabase.rpc(
+    SupabaseRpc.matchMemos,
+    {
+      query_embedding: embedding,
+      match_threshold: Number(threshold ?? '0.7'),
+      match_count: Number(limit ?? '10'),
+      p_user_id: userId,
+    },
+  );
 
   if (error) {
     return c.json({ error: error.message }, 500);
   }
   if (!data || data.length === 0) {
-    return c.json({ summary: '関連するメモが見つかりませんでした。' }, 200);
+    return c.json(
+      { summary: '関連するメモが見つかりませんでした。' },
+      200,
+    );
   }
 
   const memoList = data
     .map((m: { title: string }) => `- ${m.title}`)
     .join('\n');
-  const prompt = `以下のメモは「${q}」に関連するものです。日本語で簡潔に要約してください。\n\n${memoList}`;
+  const prompt = `以下のリストは,
+、ユーザーの「${q}」に関連するthreadの投稿内容です。日本語で簡潔に要約してください。\n\n${memoList}`;
 
   const ai = getGeminiClient(c);
   const interaction = await ai.interactions.create({
@@ -266,7 +286,10 @@ memosRoute.openapi(summarizeMemoRoute, async (c) => {
   });
 
   if (!interaction.output_text) {
-    return c.json({ error: 'Geminiからの応答がありませんでした' }, 500);
+    return c.json(
+      { error: 'Geminiからの応答がありませんでした' },
+      500,
+    );
   }
 
   return c.json({ summary: interaction.output_text }, 200);
