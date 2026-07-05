@@ -1,6 +1,7 @@
 import type { Context } from 'hono';
 import type { Env } from '../types';
 import { getGeminiClient } from './gemini';
+import { GeminiModel } from './constants';
 
 export async function generateEmbedding(
   context: Context<Env>,
@@ -8,7 +9,7 @@ export async function generateEmbedding(
 ): Promise<number[]> {
   const ai = getGeminiClient(context);
   const result = await ai.models.embedContent({
-    model: 'gemini-embedding-2',
+    model: GeminiModel.embedding,
     contents: text,
   });
   const values = result.embeddings?.[0]?.values;

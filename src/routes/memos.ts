@@ -4,12 +4,14 @@ import {
   z,
 } from '@hono/zod-openapi';
 import type { Env } from '../types';
-import { getSupabase } from '../lib/supabase';
+import { getSupabase, getUserId } from '../lib/supabase';
 import {
   CreateMemoSchema,
   MemoSchema,
 } from '../schemas/memo';
 import { generateEmbedding } from '../lib/embedding';
+import { getGeminiClient } from '../lib/gemini';
+import { GeminiModel, SupabaseRpc, SupabaseTable } from '../lib/constants';
 
 const MemoListSchema = z.object({
   data: z.array(MemoSchema),
@@ -55,6 +57,33 @@ const searchMemoRoute = createRoute({
         },
       },
       description: '類似メモ一覧を取得しました',
+    },
+    400: { description: 'リクエストが不正です' },
+    401: { description: '認証が必要です' },
+    500: { description: 'エラーが発生しました' },
+  },
+});
+
+const summarizeMemoRoute = createRoute({
+  method: 'get',
+  path: '/memos/summary',
+  request: {
+    query: z.object({
+      q: z.string().min(1).openapi({ example: '検索ワード' }),
+      threshold: z.string().optional().openapi({ example: '0.7' }),
+      limit: z.string().optional().openapi({ example: '10' }),
+    }),
+  },
+  responses: {
+    200: {
+      content: {
+        'application/json': {
+          schema: z.object({
+            summary: z.string(),
+          }),
+        },
+      },
+      description: '類似メモを要約しました',
     },
     400: { description: 'リクエストが不正です' },
     401: { description: '認証が必要です' },
@@ -183,13 +212,13 @@ export const memosRoute = new OpenAPIHono<Env>();
 
 memosRoute.openapi(searchMemoRoute, async (c) => {
   const supabase = getSupabase(c);
-  const userId = c.get('user').id;
+  const userId = getUserId(c);
   const { q, threshold, limit } = c.req.valid('query');
 
   const embedding = await generateEmbedding(c, q);
 
   const { data, error } = await supabase.rpc(
-    'match_memos',
+    SupabaseRpc.matchMemos,
     {
       query_embedding: embedding,
       match_threshold: Number(threshold ?? '0.7'),
@@ -204,15 +233,54 @@ memosRoute.openapi(searchMemoRoute, async (c) => {
   return c.json({ data: data ?? [] }, 200);
 });
 
+memosRoute.openapi(summarizeMemoRoute, async (c) => {
+  const supabase = getSupabase(c);
+  const userId = getUserId(c);
+  const { q, threshold, limit } = c.req.valid('query');
+
+  const embedding = await generateEmbedding(c, q);
+
+  const { data, error } = await supabase.rpc(SupabaseRpc.matchMemos, {
+    query_embedding: embedding,
+    match_threshold: Number(threshold ?? '0.7'),
+    match_count: Number(limit ?? '10'),
+    p_user_id: userId,
+  });
+
+  if (error) {
+    return c.json({ error: error.message }, 500);
+  }
+  if (!data || data.length === 0) {
+    return c.json({ summary: '関連するメモが見つかりませんでした。' }, 200);
+  }
+
+  const memoList = data
+    .map((m: { title: string }) => `- ${m.title}`)
+    .join('\n');
+  const prompt = `以下のメモは「${q}」に関連するものです。日本語で簡潔に要約してください。\n\n${memoList}`;
+
+  const ai = getGeminiClient(c);
+  const interaction = await ai.interactions.create({
+    model: GeminiModel.flash,
+    input: prompt,
+  });
+
+  if (!interaction.output_text) {
+    return c.json({ error: 'Geminiからの応答がありませんでした' }, 500);
+  }
+
+  return c.json({ summary: interaction.output_text }, 200);
+});
+
 memosRoute.openapi(getMemoRoute, async (c) => {
   const supabase = getSupabase(c);
-  const userId = c.get('user').id;
+  const userId = getUserId(c);
   const page = Number(c.req.valid('query').page ?? '1');
   const limit = Number(c.req.valid('query').limit ?? '20');
   const offset = (page - 1) * limit;
 
   const { data, error, count } = await supabase
-    .from('memos')
+    .from(SupabaseTable.memos)
     .select('id, title, user_id, created_at', {
       count: 'exact',
     })
@@ -230,9 +298,9 @@ memosRoute.openapi(getMemoRoute, async (c) => {
 
 memosRoute.openapi(getMemoDetailRoute, async (c) => {
   const supabase = getSupabase(c);
-  const userId = c.get('user').id;
+  const userId = getUserId(c);
   const { data, error } = await supabase
-    .from('memos')
+    .from(SupabaseTable.memos)
     .select('id, title, user_id, created_at')
     .eq('id', c.req.param('id'))
     .eq('user_id', userId)
@@ -245,11 +313,11 @@ memosRoute.openapi(getMemoDetailRoute, async (c) => {
 
 memosRoute.openapi(postMemoRoute, async (c) => {
   const supabase = getSupabase(c);
-  const userId = c.get('user').id;
+  const userId = getUserId(c);
   const { title } = c.req.valid('json');
   const embedding = await generateEmbedding(c, title);
   const { data, error } = await supabase
-    .from('memos')
+    .from(SupabaseTable.memos)
     .insert({ title, embedding, user_id: userId })
     .select('id, title, user_id, created_at')
     .single();
@@ -261,11 +329,11 @@ memosRoute.openapi(postMemoRoute, async (c) => {
 
 memosRoute.openapi(putMemoRoute, async (c) => {
   const supabase = getSupabase(c);
-  const userId = c.get('user').id;
+  const userId = getUserId(c);
   const id = c.req.param('id');
   const { title } = c.req.valid('json');
   const { data, error } = await supabase
-    .from('memos')
+    .from(SupabaseTable.memos)
     .update({ title })
     .eq('id', id)
     .eq('user_id', userId)
@@ -279,10 +347,10 @@ memosRoute.openapi(putMemoRoute, async (c) => {
 
 memosRoute.openapi(deleteMemoRoute, async (c) => {
   const supabase = getSupabase(c);
-  const userId = c.get('user').id;
+  const userId = getUserId(c);
   const id = c.req.param('id');
   const { data: existing } = await supabase
-    .from('memos')
+    .from(SupabaseTable.memos)
     .select('id')
     .eq('id', id)
     .eq('user_id', userId)
@@ -291,7 +359,7 @@ memosRoute.openapi(deleteMemoRoute, async (c) => {
     return c.json({ error: 'メモが見つかりません' }, 404);
   }
   const { error } = await supabase
-    .from('memos')
+    .from(SupabaseTable.memos)
     .delete()
     .eq('id', id)
     .eq('user_id', userId);

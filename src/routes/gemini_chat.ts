@@ -1,6 +1,7 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { Env } from '../types';
 import { getGeminiClient } from '../lib/gemini';
+import { GeminiModel } from '../lib/constants';
 import { GeminiInteractionSchema } from '../schemas/gemini';
 
 const getGeminiChatRoute = createRoute({
@@ -31,7 +32,7 @@ geminiChatRoute.openapi(getGeminiChatRoute, async (c) => {
   const { text } = c.req.valid('query');
 
   const interaction = await ai.interactions.create({
-    model: 'gemini-2.5-flash',
+    model: GeminiModel.flash,
     input: text,
   });
 
