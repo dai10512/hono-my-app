@@ -23,6 +23,7 @@ export const authMiddleware = createMiddleware<Env>(
     if (error || !user) {
       return c.json({ error: 'トークンが無効です' }, 401);
     }
+    c.set('user', user);
     return await next();
   },
 );

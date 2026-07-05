@@ -1,36 +1,21 @@
+import type { Context } from 'hono';
 import type { Env } from '../types';
-import { Context } from 'hono';
+import { getGeminiClient } from './gemini';
 
 export async function generateEmbedding(
   context: Context<Env>,
   text: string,
-//   apiKey: string,
 ): Promise<number[]> {
-  const gemini_api_key = getGeminiAPIKey(context);
-  const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:embedContent?key=${gemini_api_key}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        content: { parts: [{ text }] },
-      }),
-    },
-  );
-  const data = await response.json() as { embedding?: { values: number[] }; error?: { message: string } };
-  console.log('Gemini embedding response:', JSON.stringify(data));
-  if (!response.ok || !data.embedding) {
-    throw new Error(`Gemini embedding failed: ${data.error?.message ?? response.status}`);
-  }
-  return data.embedding.values;
-}
-
-export function getGeminiAPIKey(context: Context<Env>): string {
-  const apiKey = context.env.GEMINI_API_KEY;
-  if (!apiKey) {
+  const ai = getGeminiClient(context);
+  const result = await ai.models.embedContent({
+    model: 'gemini-embedding-2',
+    contents: text,
+  });
+  const values = result.embeddings?.[0]?.values;
+  if (!values) {
     throw new Error(
-      'GEMINI_API_KEY is not set in the environment variables',
+      'Gemini embedding failed: no values returned',
     );
   }
-  return apiKey;
+  return values;
 }
