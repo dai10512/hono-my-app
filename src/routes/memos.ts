@@ -5,7 +5,11 @@ import {
 } from '@hono/zod-openapi';
 import type { Env } from '../types';
 import { getSupabase } from '../lib/supabase';
-import { CreateMemoSchema, MemoSchema } from '../schemas/memo';
+import {
+  CreateMemoSchema,
+  MemoSchema,
+} from '../schemas/memo';
+import { generateEmbedding } from '../lib/embedding';
 
 const MemoListSchema = z.object({
   data: z.array(MemoSchema),
@@ -19,10 +23,7 @@ const getMemoRoute = createRoute({
   path: '/memos',
   request: {
     query: z.object({
-      page: z
-        .string()
-        .optional()
-        .openapi({ example: '1' }),
+      page: z.string().optional().openapi({ example: '1' }),
       limit: z
         .string()
         .optional()
@@ -172,9 +173,12 @@ memosRoute.openapi(getMemoDetailRoute, async (c) => {
 memosRoute.openapi(postMemoRoute, async (c) => {
   const supabase = getSupabase(c);
   const { title } = c.req.valid('json');
+  console.log('1. title:', title);
+  const embedding = await generateEmbedding(c, title);
+  console.log('2. embedding length:', embedding?.length);
   const { data, error } = await supabase
     .from('memos')
-    .insert({ title })
+    .insert({ title, embedding })
     .select()
     .single();
   if (error) {
