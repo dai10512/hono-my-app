@@ -2,6 +2,17 @@
 
 Hono + Cloudflare Workers を使ったバックエンドAPI学習プロジェクト。
 
+## 技術構成
+
+| 役割 | 技術 |
+|---|---|
+| フレームワーク | **Hono** — 軽量なWebフレームワーク |
+| ホスティング | **Cloudflare Workers** — エッジ環境でのサーバーレス実行 |
+| データベース | **Supabase** — PostgreSQL ベースのBaaS |
+| AI | **Gemini (Google GenAI)** — テキスト生成・埋め込みベクトル生成 |
+| スキーマ | **Zod + @hono/zod-openapi** — バリデーション & OpenAPI自動生成 |
+| 認証 | **jose** — JWTの検証 |
+
 ## 主要バージョン
 
 | パッケージ | バージョン |
@@ -14,6 +25,17 @@ Hono + Cloudflare Workers を使ったバックエンドAPI学習プロジェク
 | @hono/zod-openapi | ^1.4.0 |
 | @google/genai | ^2.10.0 |
 | @supabase/supabase-js | ^2.108.2 |
+
+## ホスティング
+
+**Cloudflare Workers** でホスティング。デプロイは以下のコマンド一つで完結。
+
+```txt
+npm run deploy
+```
+
+- エッジ環境で動作（サーバーレス）
+- `wrangler.jsonc` で設定管理
 
 ## セットアップ
 
