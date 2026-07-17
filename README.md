@@ -19,8 +19,8 @@ Hono + Cloudflare Workers を使ったバックエンドAPI学習プロジェク
 |---|---|
 | Node.js | v25.9.0 |
 | Hono | ^4.12.26 |
-| TypeScript | wrangler 内蔵 |
-| Wrangler | ^4.4.0 |
+| TypeScript | 5.8.3 (wrangler 内蔵) |
+| Wrangler | 4.103.0 |
 | Zod | ^4.4.3 |
 | @hono/zod-openapi | ^1.4.0 |
 | @google/genai | ^2.10.0 |
