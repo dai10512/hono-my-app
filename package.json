@@ -13,7 +13,8 @@
     "@supabase/supabase-js": "^2.108.2",
     "hono": "^4.12.26",
     "jose": "^6.2.3",
-    "zod": "^4.4.3"
+    "zod": "^4.4.3",
+    "zod-to-json-schema": "^3.25.2"
   },
   "devDependencies": {
     "prettier": "^3.9.4",

@@ -9,7 +9,10 @@ import {
   CreateMemoSchema,
   MemoSchema,
 } from '../schemas/memo';
-import { generateEmbedding } from '../lib/embedding';
+import {
+  generateEmbedding,
+  TaskType,
+} from '../lib/embedding';
 import { getGeminiClient } from '../lib/gemini';
 import {
   GeminiModel,
@@ -228,7 +231,11 @@ memosRoute.openapi(searchMemoRoute, async (c) => {
   const userId = getUserId(c);
   const { q, threshold, limit } = c.req.valid('query');
 
-  const embedding = await generateEmbedding(c, q);
+  const embedding = await generateEmbedding(
+    c,
+    q,
+    TaskType.RETRIEVAL_QUERY,
+  );
 
   const { data, error } = await supabase.rpc(
     SupabaseRpc.matchMemos,
@@ -251,7 +258,11 @@ memosRoute.openapi(summarizeMemoRoute, async (c) => {
   const userId = getUserId(c);
   const { q, threshold, limit } = c.req.valid('query');
 
-  const embedding = await generateEmbedding(c, q);
+  const embedding = await generateEmbedding(
+    c,
+    q,
+    TaskType.RETRIEVAL_QUERY,
+  );
 
   const { data, error } = await supabase.rpc(
     SupabaseRpc.matchMemos,
@@ -338,7 +349,11 @@ memosRoute.openapi(postMemoRoute, async (c) => {
   const supabase = getSupabase(c);
   const userId = getUserId(c);
   const { title } = c.req.valid('json');
-  const embedding = await generateEmbedding(c, title);
+  const embedding = await generateEmbedding(
+    c,
+    title,
+    TaskType.RETRIEVAL_DOCUMENT,
+  );
   const { data, error } = await supabase
     .from(SupabaseTable.memos)
     .insert({ title, embedding, user_id: userId })
@@ -348,6 +363,54 @@ memosRoute.openapi(postMemoRoute, async (c) => {
     return c.json({ error: error.message }, 500);
   }
   return c.json(data, 200);
+});
+
+// 一時的なAPI
+memosRoute.put('/memos/backfill-embeddings', async (c) => {
+  const supabase = getSupabase(c);
+
+  const { data: memos, error: selectError } = await supabase
+    .from(SupabaseTable.memos)
+    .select('id, title');
+  console.log('select result:', {
+    count: memos?.length,
+    selectError,
+  });
+
+  let updated = 0;
+  for (const memo of memos ?? []) {
+    if (!memo.title) continue;
+    console.log(
+      'generating embedding for:',
+      memo.id,
+      memo.title,
+    );
+    let embedding: number[];
+    try {
+      embedding = await generateEmbedding(
+        c,
+        memo.title,
+        TaskType.RETRIEVAL_DOCUMENT,
+      );
+      console.log(
+        'embedding generated, length:',
+        embedding.length
+      );
+    } catch (e) {
+      console.error('embedding error for', memo.id, e);
+      continue;
+    }
+    const { error: updateError } = await supabase
+      .from(SupabaseTable.memos)
+      .update({ embedding })
+      .eq('id', memo.id);
+    console.log('update result for', memo.id, ':', {
+      updateError,
+    });
+    if (!updateError) updated++;
+  }
+
+  return c.json({ updated });
 });
 
 memosRoute.openapi(putMemoRoute, async (c) => {

@@ -2,10 +2,16 @@ import type { Context } from 'hono';
 import type { Env } from '../types';
 import { getGeminiClient } from './gemini';
 import { GeminiModel } from './constants';
+export enum TaskType {
+  RETRIEVAL_DOCUMENT = 'RETRIEVAL_DOCUMENT',
+  RETRIEVAL_QUERY = 'RETRIEVAL_QUERY',
+  SEMANTIC_SIMILARITY = 'SEMANTIC_SIMILARITY',
+}
 
 export async function generateEmbedding(
   context: Context<Env>,
   text: string,
+  _type: TaskType,
 ): Promise<number[]> {
   const ai = getGeminiClient(context);
   const result = await ai.models.embedContent({
