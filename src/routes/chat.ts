@@ -6,30 +6,14 @@ import {
 import type { Env } from '../types';
 import { getGeminiClient } from '../lib/gemini';
 import { GeminiModel } from '../lib/constants';
-import { GeminiInteractionSchema } from '../schemas/chat';
-import { chatRequestSchema } from '../schemas/chat';
+import {
+  chatRequestSchema,
+  chatResponseSchema,
+} from '../schemas/chat';
+import { ErrorSchema } from '../schemas/common';
 import { memoDefinitions } from '../definitions/memo_definitions';
 import { Context } from 'hono';
 import { getSupabase, getUserId } from '../lib/supabase';
-
-// const getGeminiChatRoute = createRoute({
-//   method: 'get',
-//   path: '/chat',
-//   request: {
-//     query: GeminiChatQuerySchema,
-//   },
-//   responses: {
-//     200: {
-//       content: {
-//         'application/json': {
-//           schema: GeminiInteractionSchema,
-//         },
-//       },
-//       description: 'Geminiが応答しました',
-//     },
-//     500: { description: 'エラーが発生しました' },
-//   },
-// });
 
 const postGeminiChatRoute = createRoute({
   method: 'post',
@@ -47,12 +31,15 @@ const postGeminiChatRoute = createRoute({
     200: {
       content: {
         'application/json': {
-          schema: GeminiInteractionSchema,
+          schema: chatResponseSchema,
         },
       },
       description: 'Geminiが応答しました',
     },
-    500: { description: 'エラーが発生しました' },
+    500: {
+      content: { 'application/json': { schema: ErrorSchema } },
+      description: 'エラーが発生しました',
+    },
   },
 });
 
@@ -80,12 +67,14 @@ chatRoute.openapi(postGeminiChatRoute, async (c) => {
     (part) => part.functionCall,
   )?.functionCall;
 
-  let reply: string | undefined;
+  let reply: string;
   if (functionCallPart) {
     const { name, args } = functionCallPart;
     reply = await toolHandlers(c, name, args);
   } else {
-    reply = parts?.map((part) => part.text).join('\n');
+    reply =
+      parts?.map((part) => part.text).join('\n') ??
+      '応答を取得できませんでした';
   }
   return c.json({ reply }, 200);
 });
