@@ -9,6 +9,7 @@ import {
   CreateMemoSchema,
   MemoSchema,
 } from '../schemas/memo';
+import { ErrorSchema } from '../schemas/common';
 import {
   generateEmbedding,
   TaskType,
@@ -25,6 +26,13 @@ const MemoListSchema = z.object({
   total: z.number().openapi({ example: 100 }),
   page: z.number().openapi({ example: 1 }),
   limit: z.number().openapi({ example: 20 }),
+});
+
+const MemoIdParamsSchema = z.object({
+  id: z.string().openapi({
+    param: { name: 'id', in: 'path' },
+    example: 'idhogehoge',
+  }),
 });
 
 const MemoSearchResultSchema = z.object({
@@ -66,8 +74,14 @@ const searchMemoRoute = createRoute({
       description: '類似メモ一覧を取得しました',
     },
     400: { description: 'リクエストが不正です' },
-    401: { description: '認証が必要です' },
-    500: { description: 'エラーが発生しました' },
+    401: {
+      content: { 'application/json': { schema: ErrorSchema } },
+      description: '認証が必要です',
+    },
+    500: {
+      content: { 'application/json': { schema: ErrorSchema } },
+      description: 'エラーが発生しました',
+    },
   },
 });
 
@@ -102,8 +116,14 @@ const summarizeMemoRoute = createRoute({
       description: '類似メモを要約しました',
     },
     400: { description: 'リクエストが不正です' },
-    401: { description: '認証が必要です' },
-    500: { description: 'エラーが発生しました' },
+    401: {
+      content: { 'application/json': { schema: ErrorSchema } },
+      description: '認証が必要です',
+    },
+    500: {
+      content: { 'application/json': { schema: ErrorSchema } },
+      description: 'エラーが発生しました',
+    },
   },
 });
 
@@ -128,14 +148,23 @@ const getMemoRoute = createRoute({
       },
       description: 'メモ一覧を取得しました',
     },
-    401: { description: '認証が必要です' },
-    500: { description: 'エラーが発生しました' },
+    401: {
+      content: { 'application/json': { schema: ErrorSchema } },
+      description: '認証が必要です',
+    },
+    500: {
+      content: { 'application/json': { schema: ErrorSchema } },
+      description: 'エラーが発生しました',
+    },
   },
 });
 
 const getMemoDetailRoute = createRoute({
   method: 'get',
-  path: '/memos/:id',
+  path: '/memos/{id}',
+  request: {
+    params: MemoIdParamsSchema,
+  },
   responses: {
     200: {
       content: {
@@ -145,8 +174,14 @@ const getMemoDetailRoute = createRoute({
       },
       description: 'メモを取得しました',
     },
-    401: { description: '認証が必要です' },
-    500: { description: 'エラーが発生しました' },
+    401: {
+      content: { 'application/json': { schema: ErrorSchema } },
+      description: '認証が必要です',
+    },
+    500: {
+      content: { 'application/json': { schema: ErrorSchema } },
+      description: 'エラーが発生しました',
+    },
   },
 });
 
@@ -172,15 +207,22 @@ const postMemoRoute = createRoute({
       description: 'メモを作成しました',
     },
     400: { description: 'リクエストが不正です' },
-    401: { description: '認証が必要です' },
-    500: { description: 'エラーが発生しました' },
+    401: {
+      content: { 'application/json': { schema: ErrorSchema } },
+      description: '認証が必要です',
+    },
+    500: {
+      content: { 'application/json': { schema: ErrorSchema } },
+      description: 'エラーが発生しました',
+    },
   },
 });
 
 const putMemoRoute = createRoute({
   method: 'put',
-  path: '/memos/:id',
+  path: '/memos/{id}',
   request: {
+    params: MemoIdParamsSchema,
     body: {
       content: {
         'application/json': {
@@ -199,28 +241,46 @@ const putMemoRoute = createRoute({
       description: 'メモを更新しました',
     },
     400: { description: 'リクエストが不正です' },
-    401: { description: '認証が必要です' },
-    500: { description: 'エラーが発生しました' },
+    401: {
+      content: { 'application/json': { schema: ErrorSchema } },
+      description: '認証が必要です',
+    },
+    500: {
+      content: { 'application/json': { schema: ErrorSchema } },
+      description: 'エラーが発生しました',
+    },
   },
 });
 
 const deleteMemoRoute = createRoute({
   method: 'delete',
-  path: '/memos/:id',
+  path: '/memos/{id}',
+  request: {
+    params: MemoIdParamsSchema,
+  },
   responses: {
     200: {
       content: {
         'application/json': {
           schema: z.object({
-            message: z.string(),
+            message: z.string().openapi({ example: '削除しました' }),
           }),
         },
       },
       description: 'メモを削除しました',
     },
-    401: { description: '認証が必要です' },
-    404: { description: 'メモが見つかりません' },
-    500: { description: 'エラーが発生しました' },
+    401: {
+      content: { 'application/json': { schema: ErrorSchema } },
+      description: '認証が必要です',
+    },
+    404: {
+      content: { 'application/json': { schema: ErrorSchema } },
+      description: 'メモが見つかりません',
+    },
+    500: {
+      content: { 'application/json': { schema: ErrorSchema } },
+      description: 'エラーが発生しました',
+    },
   },
 });
 
@@ -333,10 +393,11 @@ memosRoute.openapi(getMemoRoute, async (c) => {
 memosRoute.openapi(getMemoDetailRoute, async (c) => {
   const supabase = getSupabase(c);
   const userId = getUserId(c);
+  const { id } = c.req.valid('param');
   const { data, error } = await supabase
     .from(SupabaseTable.memos)
     .select('id, title, user_id, created_at')
-    .eq('id', c.req.param('id'))
+    .eq('id', id)
     .eq('user_id', userId)
     .single();
   if (error) {
@@ -416,7 +477,7 @@ memosRoute.put('/memos/backfill-embeddings', async (c) => {
 memosRoute.openapi(putMemoRoute, async (c) => {
   const supabase = getSupabase(c);
   const userId = getUserId(c);
-  const id = c.req.param('id');
+  const { id } = c.req.valid('param');
   const { title } = c.req.valid('json');
   const { data, error } = await supabase
     .from(SupabaseTable.memos)
@@ -434,7 +495,7 @@ memosRoute.openapi(putMemoRoute, async (c) => {
 memosRoute.openapi(deleteMemoRoute, async (c) => {
   const supabase = getSupabase(c);
   const userId = getUserId(c);
-  const id = c.req.param('id');
+  const { id } = c.req.valid('param');
   const { data: existing } = await supabase
     .from(SupabaseTable.memos)
     .select('id')
