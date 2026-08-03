@@ -21,3 +21,13 @@ export const CreateMemoSchema = z.object({
     .openapi({ example: 'メモのタイトル' }),
 });
 
+export const SearchMemoSchema = z.object({
+  query: z.string().min(1).describe('検索したい内容やキーワード'),
+});
+
+export const GetMemoSchema = z.object({
+  limit: z
+    .number()
+    .optional()
+    .describe('取得する件数(省略時は20件)'),
+});

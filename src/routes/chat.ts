@@ -13,7 +13,10 @@ import {
 import { ErrorSchema } from '../schemas/common';
 import { memoDefinitions } from '../definitions/memo_definitions';
 import { Context } from 'hono';
-import { getSupabase, getUserId } from '../lib/supabase';
+import { searchMemos } from '../lib/tools/memoSearch';
+import { createMemo } from '../lib/tools/memoCreate';
+import { listMemos } from '../lib/tools/memoList';
+import { summarizeMemos } from '../lib/tools/memoSummarize';
 
 const postGeminiChatRoute = createRoute({
   method: 'post',
@@ -85,19 +88,53 @@ const toolHandlers = async (
   args: Record<string, unknown> | undefined,
 ): Promise<string> => {
   if (funcName == 'create_memo') {
-    const supabase = getSupabase(c);
-    const userId = getUserId(c);
     const title = args?.title as string;
-    const { data, error } = await supabase
-      .from('memos')
-      .insert([{ title: title, user_id: userId }])
-      .select('id,title,created_at')
-      .single();
+    const { data, error } = await createMemo(c, title);
     if (error) {
-      console.error('Error inserting memo:', error);
-      return 'Failed to create memo.';
+      console.error('メモ作成エラー:', error);
+      return 'メモの作成に失敗しました。';
     }
-    return `title: ${data.title}, Created At: ${data.created_at}`;
+    return `タイトル: ${data.title}、作成日時: ${data.created_at}`;
   }
-  return 'hogehoge';
+  if (funcName == 'search_memo') {
+    const query = args?.query as string;
+    const { data, error } = await searchMemos(c, query);
+
+    if (error) {
+      console.error('メモ検索エラー:', error);
+      return 'メモの検索に失敗しました。';
+    }
+    if (!data || data.length === 0) {
+      return '関連するメモは見つかりませんでした。';
+    }
+    return data
+      .map((m: { title: string }) => `- ${m.title}`)
+      .join('\n');
+  }
+  if (funcName == 'get_memo') {
+    const limit = args?.limit as number | undefined;
+    const { data, error } = await listMemos(c, { limit });
+
+    if (error) {
+      console.error('メモ一覧取得エラー:', error);
+      return 'メモ一覧の取得に失敗しました。';
+    }
+    if (!data || data.length === 0) {
+      return 'メモはまだ登録されていません。';
+    }
+    return data
+      .map((m: { title: string }) => `- ${m.title}`)
+      .join('\n');
+  }
+  if (funcName == 'summarize_memo') {
+    const query = args?.query as string;
+    const result = await summarizeMemos(c, query);
+
+    if ('error' in result) {
+      console.error('メモ要約エラー:', result.error);
+      return 'メモの要約に失敗しました。';
+    }
+    return result.summary;
+  }
+  return '対応していない操作です。';
 };

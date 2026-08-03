@@ -14,12 +14,11 @@ import {
   generateEmbedding,
   TaskType,
 } from '../lib/embedding';
-import { getGeminiClient } from '../lib/gemini';
-import {
-  GeminiModel,
-  SupabaseRpc,
-  SupabaseTable,
-} from '../lib/constants';
+import { SupabaseTable } from '../lib/constants';
+import { searchMemos } from '../lib/tools/memoSearch';
+import { createMemo } from '../lib/tools/memoCreate';
+import { listMemos } from '../lib/tools/memoList';
+import { summarizeMemos } from '../lib/tools/memoSummarize';
 
 const MemoListSchema = z.object({
   data: z.array(MemoSchema),
@@ -75,11 +74,15 @@ const searchMemoRoute = createRoute({
     },
     400: { description: 'リクエストが不正です' },
     401: {
-      content: { 'application/json': { schema: ErrorSchema } },
+      content: {
+        'application/json': { schema: ErrorSchema },
+      },
       description: '認証が必要です',
     },
     500: {
-      content: { 'application/json': { schema: ErrorSchema } },
+      content: {
+        'application/json': { schema: ErrorSchema },
+      },
       description: 'エラーが発生しました',
     },
   },
@@ -117,11 +120,15 @@ const summarizeMemoRoute = createRoute({
     },
     400: { description: 'リクエストが不正です' },
     401: {
-      content: { 'application/json': { schema: ErrorSchema } },
+      content: {
+        'application/json': { schema: ErrorSchema },
+      },
       description: '認証が必要です',
     },
     500: {
-      content: { 'application/json': { schema: ErrorSchema } },
+      content: {
+        'application/json': { schema: ErrorSchema },
+      },
       description: 'エラーが発生しました',
     },
   },
@@ -149,11 +156,15 @@ const getMemoRoute = createRoute({
       description: 'メモ一覧を取得しました',
     },
     401: {
-      content: { 'application/json': { schema: ErrorSchema } },
+      content: {
+        'application/json': { schema: ErrorSchema },
+      },
       description: '認証が必要です',
     },
     500: {
-      content: { 'application/json': { schema: ErrorSchema } },
+      content: {
+        'application/json': { schema: ErrorSchema },
+      },
       description: 'エラーが発生しました',
     },
   },
@@ -175,11 +186,15 @@ const getMemoDetailRoute = createRoute({
       description: 'メモを取得しました',
     },
     401: {
-      content: { 'application/json': { schema: ErrorSchema } },
+      content: {
+        'application/json': { schema: ErrorSchema },
+      },
       description: '認証が必要です',
     },
     500: {
-      content: { 'application/json': { schema: ErrorSchema } },
+      content: {
+        'application/json': { schema: ErrorSchema },
+      },
       description: 'エラーが発生しました',
     },
   },
@@ -208,11 +223,15 @@ const postMemoRoute = createRoute({
     },
     400: { description: 'リクエストが不正です' },
     401: {
-      content: { 'application/json': { schema: ErrorSchema } },
+      content: {
+        'application/json': { schema: ErrorSchema },
+      },
       description: '認証が必要です',
     },
     500: {
-      content: { 'application/json': { schema: ErrorSchema } },
+      content: {
+        'application/json': { schema: ErrorSchema },
+      },
       description: 'エラーが発生しました',
     },
   },
@@ -242,11 +261,15 @@ const putMemoRoute = createRoute({
     },
     400: { description: 'リクエストが不正です' },
     401: {
-      content: { 'application/json': { schema: ErrorSchema } },
+      content: {
+        'application/json': { schema: ErrorSchema },
+      },
       description: '認証が必要です',
     },
     500: {
-      content: { 'application/json': { schema: ErrorSchema } },
+      content: {
+        'application/json': { schema: ErrorSchema },
+      },
       description: 'エラーが発生しました',
     },
   },
@@ -263,22 +286,30 @@ const deleteMemoRoute = createRoute({
       content: {
         'application/json': {
           schema: z.object({
-            message: z.string().openapi({ example: '削除しました' }),
+            message: z
+              .string()
+              .openapi({ example: '削除しました' }),
           }),
         },
       },
       description: 'メモを削除しました',
     },
     401: {
-      content: { 'application/json': { schema: ErrorSchema } },
+      content: {
+        'application/json': { schema: ErrorSchema },
+      },
       description: '認証が必要です',
     },
     404: {
-      content: { 'application/json': { schema: ErrorSchema } },
+      content: {
+        'application/json': { schema: ErrorSchema },
+      },
       description: 'メモが見つかりません',
     },
     500: {
-      content: { 'application/json': { schema: ErrorSchema } },
+      content: {
+        'application/json': { schema: ErrorSchema },
+      },
       description: 'エラーが発生しました',
     },
   },
@@ -287,25 +318,11 @@ const deleteMemoRoute = createRoute({
 export const memosRoute = new OpenAPIHono<Env>();
 
 memosRoute.openapi(searchMemoRoute, async (c) => {
-  const supabase = getSupabase(c);
-  const userId = getUserId(c);
   const { q, threshold, limit } = c.req.valid('query');
-
-  const embedding = await generateEmbedding(
-    c,
-    q,
-    TaskType.RETRIEVAL_QUERY,
-  );
-
-  const { data, error } = await supabase.rpc(
-    SupabaseRpc.matchMemos,
-    {
-      query_embedding: embedding,
-      match_threshold: Number(threshold ?? '0.7'),
-      match_count: Number(limit ?? '10'),
-      p_user_id: userId,
-    },
-  );
+  const { data, error } = await searchMemos(c, q, {
+    threshold: threshold ? Number(threshold) : undefined,
+    limit: limit ? Number(limit) : undefined,
+  });
 
   if (error) {
     return c.json({ error: error.message }, 500);
@@ -314,72 +331,26 @@ memosRoute.openapi(searchMemoRoute, async (c) => {
 });
 
 memosRoute.openapi(summarizeMemoRoute, async (c) => {
-  const supabase = getSupabase(c);
-  const userId = getUserId(c);
   const { q, threshold, limit } = c.req.valid('query');
-
-  const embedding = await generateEmbedding(
-    c,
-    q,
-    TaskType.RETRIEVAL_QUERY,
-  );
-
-  const { data, error } = await supabase.rpc(
-    SupabaseRpc.matchMemos,
-    {
-      query_embedding: embedding,
-      match_threshold: Number(threshold ?? '0.7'),
-      match_count: Number(limit ?? '10'),
-      p_user_id: userId,
-    },
-  );
-
-  if (error) {
-    return c.json({ error: error.message }, 500);
-  }
-  if (!data || data.length === 0) {
-    return c.json(
-      { summary: '関連するメモが見つかりませんでした。' },
-      200,
-    );
-  }
-
-  const memoList = data
-    .map((m: { title: string }) => `- ${m.title}`)
-    .join('\n');
-  const prompt = `以下のリストは,
-、ユーザーの「${q}」に関連するthreadの投稿内容です。日本語で簡潔に要約してください。\n\n${memoList}`;
-
-  const ai = getGeminiClient(c);
-  const interaction = await ai.interactions.create({
-    model: GeminiModel.flash,
-    input: prompt,
+  const result = await summarizeMemos(c, q, {
+    threshold: threshold ? Number(threshold) : undefined,
+    limit: limit ? Number(limit) : undefined,
   });
 
-  if (!interaction.output_text) {
-    return c.json(
-      { error: 'Geminiからの応答がありませんでした' },
-      500,
-    );
+  if ('error' in result) {
+    return c.json({ error: result.error }, 500);
   }
-
-  return c.json({ summary: interaction.output_text }, 200);
+  return c.json({ summary: result.summary }, 200);
 });
 
 memosRoute.openapi(getMemoRoute, async (c) => {
-  const supabase = getSupabase(c);
-  const userId = getUserId(c);
   const page = Number(c.req.valid('query').page ?? '1');
   const limit = Number(c.req.valid('query').limit ?? '20');
-  const offset = (page - 1) * limit;
 
-  const { data, error, count } = await supabase
-    .from(SupabaseTable.memos)
-    .select('id, title, user_id, created_at', {
-      count: 'exact',
-    })
-    .eq('user_id', userId)
-    .range(offset, offset + limit - 1);
+  const { data, error, count } = await listMemos(c, {
+    page,
+    limit,
+  });
 
   if (error) {
     return c.json({ error: error.message }, 500);
@@ -407,19 +378,8 @@ memosRoute.openapi(getMemoDetailRoute, async (c) => {
 });
 
 memosRoute.openapi(postMemoRoute, async (c) => {
-  const supabase = getSupabase(c);
-  const userId = getUserId(c);
   const { title } = c.req.valid('json');
-  const embedding = await generateEmbedding(
-    c,
-    title,
-    TaskType.RETRIEVAL_DOCUMENT,
-  );
-  const { data, error } = await supabase
-    .from(SupabaseTable.memos)
-    .insert({ title, embedding, user_id: userId })
-    .select('id, title, user_id, created_at')
-    .single();
+  const { data, error } = await createMemo(c, title);
   if (error) {
     return c.json({ error: error.message }, 500);
   }
@@ -455,7 +415,7 @@ memosRoute.put('/memos/backfill-embeddings', async (c) => {
       );
       console.log(
         'embedding generated, length:',
-        embedding.length
+        embedding.length,
       );
     } catch (e) {
       console.error('embedding error for', memo.id, e);
