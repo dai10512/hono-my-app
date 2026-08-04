@@ -20,7 +20,7 @@ export const searchMemos = async (
 
   return supabase.rpc(SupabaseRpc.matchMemos, {
     query_embedding: embedding,
-    match_threshold: options?.threshold ?? 0.5,
+    match_threshold: options?.threshold ?? 0.6,
     match_count: options?.limit ?? 10,
     p_user_id: userId,
   });
