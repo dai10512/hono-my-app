@@ -11,12 +11,13 @@ export enum TaskType {
 export async function generateEmbedding(
   context: Context<Env>,
   text: string,
-  _type: TaskType,
+  type: TaskType,
 ): Promise<number[]> {
   const ai = getGeminiClient(context);
   const result = await ai.models.embedContent({
     model: GeminiModel.embedding,
     contents: text,
+    config: { taskType: type },
   });
   const values = result.embeddings?.[0]?.values;
   if (!values) {

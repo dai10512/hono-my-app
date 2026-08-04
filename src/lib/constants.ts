@@ -10,3 +10,5 @@ export const SupabaseRpc = {
 export const SupabaseTable = {
   memos: 'memos',
 } as const;
+
+export const DEFAULT_MATCH_THRESHOLD = 0.65;

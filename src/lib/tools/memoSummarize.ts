@@ -2,20 +2,29 @@ import type { Context } from 'hono';
 import type { Env } from '../../types';
 import { searchMemos } from './memoSearch';
 import { getGeminiClient } from '../gemini';
-import { GeminiModel } from '../constants';
+import { GeminiModel, SupabaseRpc } from '../constants';
+import { getSupabase, getUserId } from '../supabase';
+import { generateEmbedding, TaskType } from '../embedding';
 
+// claude codeの失敗作、元のコードを改変させている
 export const summarizeMemos = async (
   c: Context<Env>,
   query: string,
   options?: { threshold?: number; limit?: number },
 ): Promise<{ summary: string } | { error: string }> => {
-  const { data, error } = await searchMemos(c, query, options);
+  const { data, error } = await searchMemos(
+    c,
+    query,
+    options,
+  );
 
   if (error) {
     return { error: error.message };
   }
   if (!data || data.length === 0) {
-    return { summary: '関連するメモが見つかりませんでした。' };
+    return {
+      summary: '関連するメモが見つかりませんでした。',
+    };
   }
 
   const memoList = data
@@ -33,5 +42,7 @@ export const summarizeMemos = async (
     return { error: 'Geminiからの応答がありませんでした' };
   }
 
-  return { summary: interaction.output_text };
+  return {
+    summary: 'summarize_memo：' + interaction.output_text,
+  };
 };

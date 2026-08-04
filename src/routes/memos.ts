@@ -56,7 +56,7 @@ const searchMemoRoute = createRoute({
       threshold: z
         .string()
         .optional()
-        .openapi({ example: '0.7' }),
+        .openapi({ example: '0.65' }),
       limit: z
         .string()
         .optional()
@@ -100,7 +100,7 @@ const summarizeMemoRoute = createRoute({
       threshold: z
         .string()
         .optional()
-        .openapi({ example: '0.7' }),
+        .openapi({ example: '0.65' }),
       limit: z
         .string()
         .optional()
