@@ -30,12 +30,17 @@ export const summarizeMemos = async (
   const memoList = data
     .map((m: { title: string }) => `- ${m.title}`)
     .join('\n');
-  const prompt = `以下のリストは、ユーザーの「${query}」に関連するメモのタイトル一覧です。日本語で簡潔に要約してください。\n\n${memoList}`;
+  const prompt = `以下は、ユーザーの「${query}」に関連するメモのタイトル一覧です。\n\n${memoList}`;
 
   const ai = getGeminiClient(c);
   const interaction = await ai.interactions.create({
     model: GeminiModel.flash,
     input: prompt,
+    system_instruction:
+      'あなたはユーザーの個人メモを管理するチャットアシスタントです。回答は常に自然な会話文で、フレンドリーかつ簡潔に、話し言葉で答えてください。箇条書きは使わないでください。',
+    generation_config: {
+      temperature: 0.3,
+    },
   });
 
   if (!interaction.output_text) {

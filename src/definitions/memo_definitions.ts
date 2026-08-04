@@ -4,6 +4,7 @@ import {
   SearchMemoSchema,
   GetMemoSchema,
 } from '../schemas/memo';
+import { WebSearchSchema } from '../schemas/webSearch';
 
 export const memoDefinitions = [
   {
@@ -37,6 +38,14 @@ export const memoDefinitions = [
 要約や「まとめて」「どんなものがある」と言われた場合は、メモという単語が含まれていてもこちらではなくsummarize_memoを使うこと。`,
         parametersJsonSchema: toJSONSchema(
           SearchMemoSchema,
+        ),
+      },
+      {
+        name: 'web_search',
+        description: `Web検索を行い、最新の外部情報を調べる。
+「〜を調べて」「〜のレシピを教えて」のような、ユーザーが保存しているメモではなく外部の情報を知りたい依頼のときに使う。`,
+        parametersJsonSchema: toJSONSchema(
+          WebSearchSchema,
         ),
       },
     ],

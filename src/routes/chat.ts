@@ -17,6 +17,7 @@ import { searchMemos } from '../lib/tools/memoSearch';
 import { createMemo } from '../lib/tools/memoCreate';
 import { listMemos } from '../lib/tools/memoList';
 import { summarizeMemos } from '../lib/tools/memoSummarize';
+import { searchWeb } from '../lib/tools/webSearch';
 
 const postGeminiChatRoute = createRoute({
   method: 'post',
@@ -135,6 +136,16 @@ const toolHandlers = async (
       return 'メモの要約に失敗しました。';
     }
     return result.summary;
+  }
+  if (funcName == 'web_search') {
+    const query = args?.query as string;
+    const result = await searchWeb(c, query);
+
+    if ('error' in result) {
+      console.error('Web検索エラー:', result.error);
+      return 'Web検索に失敗しました。';
+    }
+    return result.result;
   }
   return '対応していない操作です。';
 };
