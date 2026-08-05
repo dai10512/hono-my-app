@@ -11,6 +11,7 @@ export const SupabaseTable = {
   memos: 'memos',
   chats: 'chats',
   messages: 'messages',
+  medicalIntakes: 'medical_intakes',
 } as const;
 
 export const DEFAULT_MATCH_THRESHOLD = 0.65;

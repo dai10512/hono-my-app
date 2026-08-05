@@ -16,12 +16,14 @@ import {
 } from '../schemas/chat';
 import { ErrorSchema } from '../schemas/common';
 import { memoDefinitions } from '../definitions/memo_definitions';
+import { medicalIntakeDefinitions } from '../definitions/medical_intake_definitions';
 import { Context } from 'hono';
 import { searchMemos } from '../lib/tools/memoSearch';
 import { createMemo } from '../lib/tools/memoCreate';
 import { listMemos } from '../lib/tools/memoList';
 import { summarizeMemos } from '../lib/tools/memoSummarize';
 import { searchWeb } from '../lib/tools/webSearch';
+import { createMedicalIntake } from '../lib/tools/medicalIntakeCreate';
 import {
   getOrCreateChat,
   loadChatHistory,
@@ -92,7 +94,10 @@ chatRoute.openapi(postGeminiChatRoute, async (c) => {
       model: GeminiModel.flash,
       contents,
       config: {
-        tools: memoDefinitions,
+        tools: [
+          ...memoDefinitions,
+          ...medicalIntakeDefinitions,
+        ],
         // 1回の依頼で複数の関数を順番に呼んでよい、という方針をここで明示する。
         // これが無いと、Geminiが「検索はできるが保存まではできない」のように
         // 保守的に振る舞い、確認だけして関数を呼ばずに終わることがある。
@@ -234,6 +239,31 @@ const toolHandlers = async (
       return 'メモの要約に失敗しました。';
     }
     return result.summary;
+  }
+  // 問診内容(主訴・現病歴など)を記録する
+  if (funcName == 'create_medical_intake') {
+    const chiefComplaint = args?.chief_complaint as string;
+    const presentIllness = args?.present_illness as string;
+    const pastMedicalHistory = args?.past_medical_history as
+      | string
+      | undefined;
+    const medications = args?.medications as
+      | string
+      | undefined;
+    const allergies = args?.allergies as string | undefined;
+    const { data, error } = await createMedicalIntake(
+      c,
+      chiefComplaint,
+      presentIllness,
+      pastMedicalHistory,
+      medications,
+      allergies,
+    );
+    if (error) {
+      console.error('問診記録エラー:', error);
+      return '問診内容の記録に失敗しました。';
+    }
+    return `主訴: ${data.chief_complaint}、記録日時: ${data.created_at}`;
   }
   // Web検索を行う(メインのGemini呼び出しとは別の、googleSearchツール専用の呼び出し)
   if (funcName == 'web_search') {
