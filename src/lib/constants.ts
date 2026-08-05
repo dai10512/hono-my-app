@@ -9,6 +9,10 @@ export const SupabaseRpc = {
 
 export const SupabaseTable = {
   memos: 'memos',
+  chats: 'chats',
+  messages: 'messages',
 } as const;
 
 export const DEFAULT_MATCH_THRESHOLD = 0.65;
+
+export const MAX_TOOL_CALL_STEPS = 5;

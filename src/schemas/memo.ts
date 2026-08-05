@@ -7,6 +7,10 @@ export const MemoSchema = z.object({
     .min(1, 'タイトルは必須です')
     .max(100, '100文字以内で入力してください')
     .openapi({ example: 'メモのタイトル' }),
+  content: z
+    .string()
+    .nullable()
+    .openapi({ example: 'メモの本文' }),
   user_id: z.string().openapi({ example: 'useridhogehoge' }),
   created_at: z.iso
     .datetime()
@@ -19,6 +23,11 @@ export const CreateMemoSchema = z.object({
     .min(1, 'タイトルは必須です')
     .max(100, '100文字以内で入力してください')
     .openapi({ example: 'メモのタイトル' }),
+  content: z
+    .string()
+    .max(2000, '2000文字以内で入力してください')
+    .optional()
+    .openapi({ example: 'メモの本文' }),
 });
 
 export const SearchMemoSchema = z.object({

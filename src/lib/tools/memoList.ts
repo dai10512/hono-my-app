@@ -15,7 +15,7 @@ export const listMemos = async (
 
   return supabase
     .from(SupabaseTable.memos)
-    .select('id, title, user_id, created_at', {
+    .select('id, title, content, user_id, created_at', {
       count: 'exact',
     })
     .eq('user_id', userId)

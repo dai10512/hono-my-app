@@ -367,7 +367,7 @@ memosRoute.openapi(getMemoDetailRoute, async (c) => {
   const { id } = c.req.valid('param');
   const { data, error } = await supabase
     .from(SupabaseTable.memos)
-    .select('id, title, user_id, created_at')
+    .select('id, title, content, user_id, created_at')
     .eq('id', id)
     .eq('user_id', userId)
     .single();
@@ -378,8 +378,8 @@ memosRoute.openapi(getMemoDetailRoute, async (c) => {
 });
 
 memosRoute.openapi(postMemoRoute, async (c) => {
-  const { title } = c.req.valid('json');
-  const { data, error } = await createMemo(c, title);
+  const { title, content } = c.req.valid('json');
+  const { data, error } = await createMemo(c, title, content);
   if (error) {
     return c.json({ error: error.message }, 500);
   }
@@ -438,13 +438,13 @@ memosRoute.openapi(putMemoRoute, async (c) => {
   const supabase = getSupabase(c);
   const userId = getUserId(c);
   const { id } = c.req.valid('param');
-  const { title } = c.req.valid('json');
+  const { title, content } = c.req.valid('json');
   const { data, error } = await supabase
     .from(SupabaseTable.memos)
-    .update({ title })
+    .update({ title, content })
     .eq('id', id)
     .eq('user_id', userId)
-    .select('id, title, user_id, created_at')
+    .select('id, title, content, user_id, created_at')
     .single();
   if (error) {
     return c.json({ error: error.message }, 500);

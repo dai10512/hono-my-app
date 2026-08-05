@@ -11,7 +11,10 @@ export const memoDefinitions = [
     functionDeclarations: [
       {
         name: 'create_memo',
-        description: 'メモを作成する。',
+        description: `メモを作成する。
+「〜をメモして」「〜を保存して」のような依頼のときに使う。
+titleには短い見出し(20〜30文字程度)、contentには詳細な内容を入れること。
+web_searchで調べた内容を保存したい場合は、titleに短い要約、contentに調べた内容の詳細(手順や情報の本文)を入れてこちらを呼ぶこと。`,
         parametersJsonSchema: toJSONSchema(
           CreateMemoSchema,
         ),
@@ -43,7 +46,8 @@ export const memoDefinitions = [
       {
         name: 'web_search',
         description: `Web検索を行い、最新の外部情報を調べる。
-「〜を調べて」「〜のレシピを教えて」のような、ユーザーが保存しているメモではなく外部の情報を知りたい依頼のときに使う。`,
+「〜を調べて」「〜のレシピを教えて」のような、ユーザーが保存しているメモではなく外部の情報を知りたい依頼のときに使う。
+「調べてメモして」のように保存も頼まれている場合は、検索結果を確認したあと、続けてcreate_memoを呼んで保存まで行うこと。その際、検索結果の詳細はcreate_memoのcontentに入れ、titleは短い見出しにすること。ユーザーに確認を取り直す必要はない。`,
         parametersJsonSchema: toJSONSchema(
           WebSearchSchema,
         ),
